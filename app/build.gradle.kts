@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId = "com.flixmedia.flixtestandroidapp"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 34
         versionCode = 1
         versionName = "1.0"
 
@@ -52,6 +52,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(files("libs/FlixMediaSDK.aar"))
     implementation(libs.okhttp)
+    implementation("androidx.browser:browser:1.8.0")
     implementation(libs.logging.interceptor)
     implementation(libs.retrofit)
     implementation(libs.gson)
