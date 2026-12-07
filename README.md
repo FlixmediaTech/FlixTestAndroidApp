@@ -3,7 +3,7 @@
 The **FlixTestAndroidApp** is a demo Android project showing how to integrate and use the FlixMedia Android SDK inside a Jetpack Compose application.
 It demonstrates SDK initialization, configuration, dynamic WebView height management, scroll delegation, and rendering syndicated product content.
 
-The latest version of the SDK is always available in the **Releases** section of this repository.
+The SDK is published on Maven Central as `com.flixmedia.flixmediasdk:flixmediasdk`.
 
 ---
 
@@ -12,57 +12,69 @@ The latest version of the SDK is always available in the **Releases** section of
 - Kotlin 1.9+ 
 - Jetpack Compose
 - Internet permission
-- FlixMedia Android SDK (.aar)
 
 ---
 
 ## Setup
 
 ### 1. Add the SDK
-Download the latest FlixMediaSDK.aar from Releases and place it in:
-
-```
-app/libs/FlixMediaSDK.aar
-```
-
-Add it to **settings.gradle.kts**:
+Make sure `mavenCentral()` is in your repositories (**settings.gradle.kts**):
 
 ```
 dependencyResolutionManagement {
     repositories {
-        ...
-        
-        flatDir {
-            dirs ("libs")
-        }
+        google()
+        mavenCentral()
     }
 }
 ```
 
-Add it to **build.gradle.kts**:
+Add the SDK and the libraries it uses to **build.gradle.kts**. The SDK's POM does not declare these libraries yet, so they must be added explicitly:
 
 ```
 dependencies {
-    implementation(files("libs/flixmediasdk.aar"))
+    implementation("com.flixmedia.flixmediasdk:flixmediasdk:1.0.11")
+
+    implementation("com.squareup.retrofit2:retrofit:3.0.0")
+    implementation("com.squareup.retrofit2:converter-gson:3.0.0")
+    implementation("com.squareup.okhttp3:okhttp:4.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.google.android.gms:play-services-ads-identifier:18.2.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
 }
 ```
 
 ---
 
 ### 2. Initialize the SDK
-Initialize **once at app launch**:
+Initialize **once at app launch**. `initialize` throws a `FlixMediaError` if authentication fails, so handle the error:
 
 ```
 LaunchedEffect(Unit) {
-    withContext(Dispatchers.IO) {
-        FlixMedia.initialize(
-            context = context,
-            username = "username",
-            password = "password"
-        )
+    try {
+        withContext(Dispatchers.IO) {
+            FlixMedia.initialize(
+                context = context,
+                username = "username",
+                password = "password"
+            )
+        }
+    } catch (e: Exception) {
+        webViewState = WebViewState.Error(e)
     }
 }
 ```
+
+Alternatively, initialize with a token issued by your backend, and update it when your backend issues a new one:
+
+```
+FlixMedia.initialize(context = context, idToken = token.idToken, expiresAt = token.expiresAt)
+
+FlixMedia.updateToken(context = context, idToken = newToken.idToken, expiresAt = newToken.expiresAt)
+```
+
+Pass `useSandbox = true` to either `initialize` call to use the test environment.
 
 ### 3. Create Product Parameters & Configuration
 
@@ -81,10 +93,20 @@ val configuration = remember {
     )
     WebViewConfiguration(
         params = params,
-        baseURL = "https://www.example.com"
+        baseURL = "https://www.example.com",
+        // Optional: crop long content and show a Show More button (SDK 1.0.10+)
+        contentMode = "compact",
+        flixConfig = mapOf(
+            "showMore" to mapOf(
+                "maxHeight" to 1000,
+                "buttonStyle" to "text"
+            )
+        )
     )
 }
 ```
+
+`contentMode` is `"full"` by default, which renders all content.
 
 ### 4. Track dynamic WebView height
 
@@ -163,16 +185,26 @@ Button(
 Build and run the app.
 The syndicated product content should appear inside your scroll view with dynamic sizing.
 
+## Running the demo
+The demo opens with a login form. Enter your Flixmedia username and password, choose **Production** or **Alpha**, adjust the product fields if needed (a demo product is pre-filled), and tap **Load Content**. Content loads in compact mode with the Show More button.
+
+To pre-fill the login form during development, add your credentials to `local.properties` in the project root. This file is git-ignored, so the credentials are never committed:
+
+```
+flix.username=your-username
+flix.password=your-password
+```
+
 ## Notes
-- Download the SDK from the **Releases** section.  
-- Ensure credentials (`username`, `password`) are valid.  
+- The SDK is pulled from Maven Central; no manual download is needed.  
+- Never hardcode Flixmedia credentials in a distributed app. For production, use the token flow via your backend.  
 - Product parameters (`mpn`, `ean`, etc.) must match actual content available in FlixMedia.
 
 ---
 
 
 
-# FlixMedia Android SDK (AAR)
+# FlixMedia Android SDK
 
 The **FlixMedia Android SDK** embeds syndicated product content (images, videos, HTML) inside Android applications.
 It includes:
@@ -197,7 +229,7 @@ It includes:
 ---
 
 ## What’s Included
-- `FlixMediaSDK.aar`
+- Maven artifact `com.flixmedia.flixmediasdk:flixmediasdk`
 - Public types:
   - `FlixMedia` (SDK entry point)
   - `FlixWebView` (Compose webview)
@@ -223,6 +255,8 @@ It includes:
 - Unauthorized – Invalid credentials or token issues.
 - InvalidStatusCode(code) – A non-successful HTTP status was returned.
 - TokenNotFound – No authentication token available; initialize again.
+- EmptyToken – The token passed to `initialize` or `updateToken` was empty.
+- TokenExpired – The token passed in is expired or about to expire; call `updateToken` with a fresh one.
 
 ---
 
